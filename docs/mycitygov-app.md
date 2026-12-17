@@ -38,7 +38,7 @@ The repository has two Spring Boot applications:
 | | Port | What it is |
 |---|---|---|
 | `mycitygov/` | 8080 | The main application (server-rendered with Thymeleaf) |
-| `Gov-Identify-Mock/` | 8081 | A small separate service that pretends to be a government identity provider. The main app calls it over REST to verify a citizen. |
+| `identity-provider/` | 8081 | A small separate service that pretends to be a government identity provider. The main app calls it over REST to verify a citizen. |
 
 Inside the main app I used a ports-and-adapters structure. The business logic in `core/service` only knows about interfaces in `core/port`:
 
@@ -63,11 +63,11 @@ Some things I paid attention to (several of them I fixed after reviewing the pro
 - CSRF protection is on, and pages can't be embedded in frames
 - error pages don't show exception details or stack traces. Those only go to the server log.
 - uploads are limited to PDF, JPG and PNG
-- the H2 web console is explicitly disabled. Spring DevTools turns it on by default, which I only noticed while testing.
+- database credentials are read from environment variables, not stored in the code
 
 ## Tech stack
 
-Java 21 · Spring Boot 3.5 (the mock: Spring Boot 4) · Spring Security · Spring Data JPA · Thymeleaf · H2 · MinIO · Twilio · Maven
+Java 21 · Spring Boot 3.5 (the mock: Spring Boot 4) · Spring Security · Spring Data JPA · Thymeleaf · PostgreSQL · MinIO · Twilio · Maven · Docker Compose
 
 ## Running it locally
 
@@ -82,34 +82,59 @@ Java 21 · Spring Boot 3.5 (the mock: Spring Boot 4) · Spring Security · Sprin
 - a Twilio account is **optional**. Without real credentials everything works except that the SMS isn't delivered.
 
 ### 1. Configuration
-Create a `.env` file in the `mycitygov/` folder (it's in `.gitignore`):
+Create a `.env` file in the repository root (it's in 
+`.gitignore`)Start from the template:
+```bash
+cp .env.example .env
+```
 ```env
+# PostgreSQL (compose.yml uses it)
+POSTGRES_DB=mycitygov
+POSTGRES_USER=mycitygov
+POSTGRES_PASSWORD=changeme
+
+# PostgreSQL (Spring Boot uses it)
+DB_URL=jdbc:postgresql://localhost:5432/mycitygov
+DB_USERNAME=mycitygov
+DB_PASSWORD=changeme
+
+# MinIO (save documents)
 MINIO_URL=http://localhost:9000
 MINIO_ACCESS_KEY=minioadmin
 MINIO_SECRET_KEY=minioadmin
 MINIO_BUCKET=mycitygov-files
 
-TWILIO_SID=ACxxxxxxxxxxxxxxxx
-TWILIO_TOKEN=your-token
-TWILIO_PHONE=+10000000000
+# Twilio (not required)
+TWILIO_SID=
+TWILIO_TOKEN=
+TWILIO_PHONE=
+
+# PostgreSQL for identity-provider (separate db  gov_identity)
+GOV_DB_URL=jdbc:postgresql://localhost:5432/gov_identity
+GOV_DB_USERNAME=mycitygov
+GOV_DB_PASSWORD=changeme
 ```
 The bucket is created automatically on the first upload.
-
-### 2. Start the mock identity service
+### 2. Start PostgreSQL
 ```bash
-cd Gov-Identify-Mock
+docker compose up -d postgres
+```
+### 3. Start the mock identity service
+```bash
+cd identity-provider
 ./mvnw spring-boot:run
 ```
 
-### 3. Start the main application
+### 4. Start the main application
 ```bash
+set -a; source ../.env; set +a
 cd mycitygov
 ./mvnw spring-boot:run
 ```
 Then open http://localhost:8080.
 
 ### Demo accounts
-The database is in memory and is filled with demo data on every start. All passwords are `1234`.
+The database is PostgreSQL and keeps data between restarts. Demo data is added on the first start if it is missing. All passwords are `1234`.
 
 | Role | Email | Notes |
 |---|---|---|
@@ -135,7 +160,6 @@ mycitygov/src/main/java/gr/hua/dit/mycitygov/
 
 ## What I would improve next
 - **Tests.** Right now there are only basic context tests. The first thing I'd add are tests for access control and for the request status flow.
-- **A real database.** H2 is convenient for a demo, but data disappears on restart. PostgreSQL with Flyway migrations would be the next step.
-- **Docker Compose** to start everything with one command.
 - **The SLA monitor** runs every 30 seconds so it's easy to demonstrate. In a real system once an hour or once a day would be enough.
 - **A proper identity provider.** The mock only accepts fixed users. Something like Keycloak with OpenID Connect would be closer to how this works in reality.
+- **Migrations.** The schema is created by Hibernate (`ddl-auto: update`). Flyway migrations would make schema changes explicit and repeatable.
