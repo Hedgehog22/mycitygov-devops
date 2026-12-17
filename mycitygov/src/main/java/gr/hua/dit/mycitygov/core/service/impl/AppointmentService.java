@@ -3,6 +3,8 @@ import gr.hua.dit.mycitygov.core.exception.BusinessException;
 import gr.hua.dit.mycitygov.core.model.*;
 import gr.hua.dit.mycitygov.core.port.HolidayProviderPort;
 import gr.hua.dit.mycitygov.core.port.NotificationProviderPort;
+import org.springframework.context.ApplicationEventPublisher;
+import gr.hua.dit.mycitygov.core.service.event.AppointmentBookedEvent;
 import gr.hua.dit.mycitygov.core.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,14 +26,16 @@ public class AppointmentService {
 
     private final HolidayProviderPort holidayProvider;
     private final NotificationProviderPort notificationProvider;
+    private final ApplicationEventPublisher eventPublisher;
 
     public AppointmentService(AppointmentSlotRepository slotRepository,AppointmentRepository appointmentRepository,
-                              UserRepository userRepository, HolidayProviderPort holidayProvider, NotificationProviderPort notificationProvider) {
+                              UserRepository userRepository, HolidayProviderPort holidayProvider, NotificationProviderPort notificationProvider, ApplicationEventPublisher eventPublisher) {
         this.slotRepository = slotRepository;
         this.appointmentRepository = appointmentRepository;
         this.userRepository = userRepository;
         this.holidayProvider = holidayProvider;
         this.notificationProvider = notificationProvider;
+        this.eventPublisher = eventPublisher;
     }
 
     public List<LocalDate> getAvailableDates(Long deptId) {
@@ -151,6 +155,7 @@ public class AppointmentService {
         } else {
             System.out.println("Warning: SMS verification failed, but appointment is booked.");
         }
+        eventPublisher.publishEvent(new AppointmentBookedEvent(citizen.getEmail(), appointment.getReferenceCode()));
     }
 
     @Transactional

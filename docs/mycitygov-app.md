@@ -13,7 +13,7 @@ I built it on my own as a project for the Distributed Systems course at universi
 - submit requests with a PDF, JPG or PNG attachment
 - follow the status of each request (`SUBMITTED → IN_PROGRESS → PENDING_INFO → APPROVED / REJECTED`) and download the result document
 - reply with extra information or files when an employee asks for it
-- book an appointment with a department in 15-minute slots and get an SMS confirmation
+- book an appointment with a department in 15-minute slots and get an SMS confirmation and an email with the reference code
 
 **Employees**
 - see unassigned requests of their own department and claim them
@@ -48,7 +48,7 @@ Inside the main app I used a ports-and-adapters structure. The business logic in
 | `FileStoragePort` | MinIO SDK | MinIO (any S3-compatible storage) |
 | `NotificationProviderPort` | Twilio REST API | SMS |
 | `HolidayProviderPort` | REST client | [Nager.Date](https://date.nager.at) public holidays API |
-
+| `EmailPort` | SMTP via Spring Mail (`MailpitEmailImpl`) | Mailpit locally (any SMTP server in production) |
 This made it possible to swap or mock a provider without touching the services. I also tried to keep the app usable when a provider fails: if the SMS can't be sent, the appointment is still booked, and if a file upload fails, the request isn't saved halfway.
 
 More diagrams: [entity relationships](<διαγράμματα/Katanemimena_ergasia Entity Relationship Diagram.jpg>), [deployment](<διαγράμματα/Katanemimena_ergasia_Deployment Diagram.jpg>).
@@ -64,10 +64,10 @@ Some things I paid attention to (several of them I fixed after reviewing the pro
 - error pages don't show exception details or stack traces. Those only go to the server log.
 - uploads are limited to PDF, JPG and PNG
 - database credentials are read from environment variables, not stored in the code
-
+- email is sended after the transaction (booking an appointment)
 ## Tech stack
 
-Java 21 · Spring Boot 3.5 (the mock: Spring Boot 4) · Spring Security · Spring Data JPA · Thymeleaf · PostgreSQL · MinIO · Twilio · Maven · Docker Compose
+Java 21 · Spring Boot 3.5 (the mock: Spring Boot 4) · Spring Security · Spring Data JPA · Thymeleaf · PostgreSQL · MinIO · Mailpit · Twilio · Maven · Docker Compose
 
 ## Running it locally
 
@@ -115,10 +115,11 @@ GOV_DB_USERNAME=mycitygov
 GOV_DB_PASSWORD=changeme
 ```
 The bucket is created automatically on the first upload.
-### 2. Start PostgreSQL
+### 2. Start PostgreSQL and Mailpit
 ```bash
-docker compose up -d postgres
+docker compose up -d postgres mailpit
 ```
+Mailpit's web UI is at http://localhost:8025. All emails the app sends appear there.
 ### 3. Start the mock identity service
 ```bash
 cd identity-provider
