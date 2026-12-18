@@ -10,7 +10,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 public class MyCityGovApplication {
 
     public static void main(String[] args) {
-        System.out.println("dOWNLOADING .env..."); //for debugging
 
         Dotenv dotenv = Dotenv.configure()
                 .directory("./")
@@ -27,10 +26,6 @@ public class MyCityGovApplication {
             System.setProperty(entry.getKey(), entry.getValue());
             System.out.println("      Loaded: " + entry.getKey());
         });
-
-        if (System.getProperty("MINIO_URL") == null) {
-            System.err.println("ERROR: MINIO_URL null"); // debugging
-        }
 
         SpringApplication.run(MyCityGovApplication.class, args);
     }
