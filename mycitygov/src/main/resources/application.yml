@@ -49,3 +49,12 @@ server:
     include-binding-errors: never
     include-exception: false
     include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
