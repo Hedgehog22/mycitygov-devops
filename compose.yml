@@ -21,6 +21,29 @@ services:
     ports:
       - "127.0.0.1:1025:1025"   #SMTP
       - "127.0.0.1:8025:8025"
+  mycitygov:
+    build: ./mycitygov
+    container_name: mycitygov-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/mycitygov
+      DB_USERNAME: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      MINIO_URL: ${MINIO_URL}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      MINIO_BUCKET: ${MINIO_BUCKET}
+      TWILIO_SID: ${TWILIO_SID:-}
+      TWILIO_TOKEN: ${TWILIO_TOKEN:-}
+      TWILIO_PHONE: ${TWILIO_PHONE:-}
+    ports:
+      - "127.0.0.1:8080:8080"
 
 volumes:
   pgdata:
