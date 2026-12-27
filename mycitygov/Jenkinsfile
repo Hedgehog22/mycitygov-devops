@@ -1,0 +1,88 @@
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        timeout(time: 30, unit: 'MINUTES')
+        disableConcurrentBuilds()
+    }
+
+    environment {
+        IMAGE = 'mycitygov'
+        // test PostgreSQL base (port 5433)
+        DB_URL = 'jdbc:postgresql://localhost:5433/mycitygov'
+        DB_USERNAME = 'mycitygov'
+        DB_PASSWORD = 'changeme'
+        // mock for testing
+        MINIO_URL = 'http://localhost:9000'
+        MINIO_ACCESS_KEY = 'test'
+        MINIO_SECRET_KEY = 'test'
+        MINIO_BUCKET = 'mycitygov-files'
+        TWILIO_SID = 'test'
+        TWILIO_TOKEN = 'test'
+        TWILIO_PHONE = '+10000000000'
+        MAIL_HOST = 'localhost'
+        MAIL_PORT = '1025'
+        REGISTRY_REPO = 'ghcr.io/hedgehog22/mycitygov'
+    }
+
+    stages {
+        stage('Build') {
+            steps {
+                dir('mycitygov') {
+                    sh 'chmod +x mvnw'
+                    sh './mvnw -B -DskipTests package'
+                }
+            }
+        }
+
+        stage('Test') {
+            steps {
+                sh '''
+                    docker rm -f pg-test 2>/dev/null || true
+                    docker run -d --name pg-test -p 5433:5432 \
+                        -e POSTGRES_USER=mycitygov \
+                        -e POSTGRES_PASSWORD=changeme \
+                        -e POSTGRES_DB=mycitygov \
+                        postgres:16
+                    timeout 90 bash -c 'until docker exec pg-test pg_isready -U mycitygov -d mycitygov; do sleep 2; done'
+                '''
+                dir('mycitygov') {
+                    sh './mvnw -B test'
+                }
+            }
+        }
+
+        stage('Docker image') {
+            steps {
+                dir('mycitygov') {
+                    sh "docker build -t ${IMAGE}:${BUILD_NUMBER} -t ${IMAGE}:latest ."
+                }
+            }
+        }
+
+        stage('Push image') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'ghcr-credentials',
+                                                  usernameVariable: 'REG_USER',
+                                                  passwordVariable: 'REG_TOKEN')]) {
+                    sh '''
+                        echo "$REG_TOKEN" | docker login ghcr.io -u "$REG_USER" --password-stdin
+                        docker tag ${IMAGE}:${BUILD_NUMBER} ${REGISTRY_REPO}:${BUILD_NUMBER}
+                        docker tag ${IMAGE}:latest ${REGISTRY_REPO}:latest
+                        docker push ${REGISTRY_REPO}:${BUILD_NUMBER}
+                        docker push ${REGISTRY_REPO}:latest
+                        docker logout ghcr.io
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            sh 'docker rm -f pg-test 2>/dev/null || true'
+            junit allowEmptyResults: true, testResults: 'mycitygov/target/surefire-reports/*.xml'
+        }
+    }
+}
