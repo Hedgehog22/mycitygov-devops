@@ -39,7 +39,7 @@ twilio:
 
 gov:
   api:
-    url: http://localhost:8081/api/external/gov-login
+    url: ${GOV_API_URL:http://localhost:8081/api/external/gov-login}
 
 server:
   error:
