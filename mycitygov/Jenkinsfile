@@ -18,9 +18,9 @@ pipeline {
         MINIO_ACCESS_KEY = 'test'
         MINIO_SECRET_KEY = 'test'
         MINIO_BUCKET = 'mycitygov-files'
-        TWILIO_SID = ''
-        TWILIO_TOKEN = ''
-        TWILIO_PHONE = ''
+        TWILIO_SID = 'test'
+        TWILIO_TOKEN = 'test'
+        TWILIO_PHONE = '+10000000000'
         MAIL_HOST = 'localhost'
         MAIL_PORT = '1025'
     }
