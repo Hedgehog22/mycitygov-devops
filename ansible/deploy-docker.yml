@@ -30,7 +30,7 @@
 
     - name: Wait for the application health endpoint
       ansible.builtin.uri:
-        url: http://localhost:8080/actuator/health
+        url: http://localhost:8090/actuator/health
         status_code: 200
       register: health
       retries: 20
