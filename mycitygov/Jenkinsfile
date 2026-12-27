@@ -23,6 +23,7 @@ pipeline {
         TWILIO_PHONE = '+10000000000'
         MAIL_HOST = 'localhost'
         MAIL_PORT = '1025'
+        REGISTRY_REPO = 'ghcr.io/hedgehog22/mycitygov'
     }
 
     stages {
@@ -56,6 +57,23 @@ pipeline {
             steps {
                 dir('mycitygov') {
                     sh "docker build -t ${IMAGE}:${BUILD_NUMBER} -t ${IMAGE}:latest ."
+                }
+            }
+        }
+
+        stage('Push image') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'ghcr-credentials',
+                                                  usernameVariable: 'REG_USER',
+                                                  passwordVariable: 'REG_TOKEN')]) {
+                    sh '''
+                        echo "$REG_TOKEN" | docker login ghcr.io -u "$REG_USER" --password-stdin
+                        docker tag ${IMAGE}:${BUILD_NUMBER} ${REGISTRY_REPO}:${BUILD_NUMBER}
+                        docker tag ${IMAGE}:latest ${REGISTRY_REPO}:latest
+                        docker push ${REGISTRY_REPO}:${BUILD_NUMBER}
+                        docker push ${REGISTRY_REPO}:latest
+                        docker logout ghcr.io
+                    '''
                 }
             }
         }
