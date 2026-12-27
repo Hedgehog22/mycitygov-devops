@@ -2,6 +2,7 @@
   vars:
     deploy_dir: "{{ ansible_env.HOME }}/mycitygov-deploy"
     app_tag: "latest"
+    idp_tag: "latest"
   tasks:
     - name: Create deploy directory
       ansible.builtin.file:
