@@ -77,6 +77,22 @@ pipeline {
                 }
             }
         }
+
+        stage('Push identity-provider') {
+            steps {
+                sh "docker build -t ghcr.io/hedgehog22/identity-provider:${BUILD_NUMBER} -t ghcr.io/hedgehog22/identity-provider:latest identity-provider/"
+                withCredentials([usernamePassword(credentialsId: 'ghcr-credentials',
+                                                  usernameVariable: 'REG_USER',
+                                                  passwordVariable: 'REG_TOKEN')]) {
+                    sh '''
+                        echo "$REG_TOKEN" | docker login ghcr.io -u "$REG_USER" --password-stdin
+                        docker push ghcr.io/hedgehog22/identity-provider:${BUILD_NUMBER}
+                        docker push ghcr.io/hedgehog22/identity-provider:latest
+                        docker logout ghcr.io
+                    '''
+                }
+            }
+        }
     }
 
     post {
