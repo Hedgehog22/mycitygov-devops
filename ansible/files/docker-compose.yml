@@ -1,0 +1,62 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: mycitygov
+      POSTGRES_USER: mycitygov
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mycitygov -d mycitygov"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.35
+    ports:
+      - "127.0.0.1:8025:8025"
+    restart: unless-stopped
+
+  identity-provider:
+    image: ghcr.io/hedgehog22/identity-provider:${IDP_TAG}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      GOV_DB_URL: jdbc:postgresql://postgres:5432/gov_identity
+      GOV_DB_USERNAME: mycitygov
+      GOV_DB_PASSWORD: ${POSTGRES_PASSWORD}
+    restart: unless-stopped
+
+
+
+  mycitygov:
+    image: ghcr.io/hedgehog22/mycitygov:${APP_TAG}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/mycitygov
+      DB_USERNAME: mycitygov
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      GOV_API_URL: http://identity-provider:8081/api/external/gov-login
+      MINIO_URL: ${MINIO_URL}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      MINIO_BUCKET: ${MINIO_BUCKET}
+      TWILIO_SID: ${TWILIO_SID}
+      TWILIO_TOKEN: ${TWILIO_TOKEN}
+      TWILIO_PHONE: ${TWILIO_PHONE}
+    ports:
+      - "8090:8080"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
